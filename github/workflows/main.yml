@@ -1,0 +1,42 @@
+name: Build u_mod Plugin (from ZIP)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Extract u-mod-gta-5-main.zip
+        run: |
+          if [ -f "u-mod-gta-5-main.zip" ]; then
+            mkdir -p u_mod_extracted
+            unzip -o u-mod-gta-5-main.zip -d u_mod_extracted
+            ls -la u_mod_extracted/u-mod-gta-5-main
+          fi
+
+      - name: Build and find PRX
+        run: |
+          SRC_DIR="u_mod_extracted/u-mod-gta-5-main"
+          mkdir -p "$GITHUB_WORKSPACE/build_out"
+          if [ -f "$SRC_DIR/Makefile" ]; then
+            echo "=== Makefile ==="
+            cat "$SRC_DIR/Makefile"
+            echo "=== Make ==="
+            (cd "$SRC_DIR" && make -j2) || echo "MAKE_FAILED"
+            echo "=== Search PRX / binaries ==="
+            find "$GITHUB_WORKSPACE/u_mod_extracted" -maxdepth 4 \( -name "*.prx" -o -name "*.sprx" -o -name "*.fself" -o -name "*.elf" -o -name "*.bin" \) -exec cp {} "$GITHUB_WORKSPACE/build_out/" \; -print
+            ls -la "$GITHUB_WORKSPACE/build_out"
+          fi
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: u_mod-build
+          path: build_out/**
+          if-no-files-found: ignore
